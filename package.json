@@ -1,0 +1,32 @@
+{
+  "name": "savage",
+  "version": "1.0.0",
+  "description": "![SaVaGe Logo](img/savage_logo.svg)",
+  "homepage": "https://github.com/bobanum/savage#readme",
+  "bugs": {
+    "url": "https://github.com/bobanum/savage/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bobanum/savage.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "savage.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "vite": "^5.4.10"
+  },
+  "dependencies": {
+    "@bobanum/webponents": "^0.0.1"
+  }
+}
