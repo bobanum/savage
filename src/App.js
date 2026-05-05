@@ -8,26 +8,26 @@ export default class App {
     }
 
     static pointToStr(p) {
-        return `${p.x} ${p.y}`;
+        return p.toString(" ");
     }
 
     static quadraticPathFromPoints(p0, p1, p2) {
-        return `M ${this.pointToStr(p0)} Q ${this.pointToStr(p1)} ${this.pointToStr(p2)}`;
+        return `M ${p0} Q ${p1} ${p2}`;
     }
 
     static cubicPathFromPoints(p0, p1, p2, p3) {
-        return `M ${this.pointToStr(p0)} C ${this.pointToStr(p1)} ${this.pointToStr(p2)} ${this.pointToStr(p3)}`;
+        return `M ${p0} C ${p1} ${p2} ${p3}`;
     }
 
     static polylinePath(points) {
-        return points.map((p, index) => `${index === 0 ? "M" : "L"} ${this.pointToStr(p)}`).join(" ");
+        return points.map((p, index) => `${index === 0 ? "M" : "L"} ${p}`).join(" ");
     }
 
-    static renderPoint(cx, cy, label, color) {
+    static renderPoint(p, label, color) {
         return `
             <g>
-                <circle cx="${cx}" cy="${cy}" r="0.55" fill="${color}" />
-                <text x="${cx + 0.7}" y="${cy - 0.7}" font-size="1.1" fill="#1f2937">${label}</text>
+                <circle cx="${p.x}" cy="${p.y}" r="0.55" fill="${color}" />
+                <text x="${p.x + 0.7}" y="${p.y - 0.7}" font-size="1.1" fill="#1f2937">${label}</text>
             </g>
         `;
     }
@@ -43,12 +43,12 @@ export default class App {
         const r = split ? split.splitPoint : null;
 
         const pointsSvg = [
-            this.renderPoint(p0.x, p0.y, "P0", "#0f172a"),
-            this.renderPoint(p1.x, p1.y, "P1", "#0f172a"),
-            this.renderPoint(p2.x, p2.y, "P2", "#0f172a"),
-            q0 ? this.renderPoint(q0.x, q0.y, "Q0", "#2563eb") : "",
-            q1 ? this.renderPoint(q1.x, q1.y, "Q1", "#16a34a") : "",
-            r ? this.renderPoint(r.x, r.y, "R", "#dc2626") : "",
+            this.renderPoint(p0, "P0", "#0f172a"),
+            this.renderPoint(p1, "P1", "#0f172a"),
+            this.renderPoint(p2, "P2", "#0f172a"),
+            q0 ? this.renderPoint(q0, "Q0", "#2563eb") : "",
+            q1 ? this.renderPoint(q1, "Q1", "#16a34a") : "",
+            r ? this.renderPoint(r, "R", "#dc2626") : "",
         ].join("");
 
         return `
@@ -137,16 +137,16 @@ export default class App {
         const c = split ? split.splitPoint : null;
 
         const pointsSvg = [
-            this.renderPoint(p0.x, p0.y, "P0", "#0f172a"),
-            this.renderPoint(p1.x, p1.y, "P1", "#0f172a"),
-            this.renderPoint(p2.x, p2.y, "P2", "#0f172a"),
-            this.renderPoint(p3.x, p3.y, "P3", "#0f172a"),
-            a0 ? this.renderPoint(a0.x, a0.y, "A0", "#2563eb") : "",
-            a1 ? this.renderPoint(a1.x, a1.y, "A1", "#2563eb") : "",
-            a2 ? this.renderPoint(a2.x, a2.y, "A2", "#16a34a") : "",
-            b0 ? this.renderPoint(b0.x, b0.y, "B0", "#0ea5e9") : "",
-            b1 ? this.renderPoint(b1.x, b1.y, "B1", "#22c55e") : "",
-            c ? this.renderPoint(c.x, c.y, "C", "#dc2626") : "",
+            this.renderPoint(p0, "P0", "#0f172a"),
+            this.renderPoint(p1, "P1", "#0f172a"),
+            this.renderPoint(p2, "P2", "#0f172a"),
+            this.renderPoint(p3, "P3", "#0f172a"),
+            a0 ? this.renderPoint(a0, "A0", "#2563eb") : "",
+            a1 ? this.renderPoint(a1, "A1", "#2563eb") : "",
+            a2 ? this.renderPoint(a2, "A2", "#16a34a") : "",
+            b0 ? this.renderPoint(b0, "B0", "#0ea5e9") : "",
+            b1 ? this.renderPoint(b1, "B1", "#22c55e") : "",
+            c ? this.renderPoint(c, "C", "#dc2626") : "",
         ].join("");
 
         return `
@@ -267,10 +267,7 @@ export default class App {
     }
 
     static lerpPoint(a, b, t) {
-        return new Point(
-            (1 - t) * a.x + t * b.x,
-            (1 - t) * a.y + t * b.y
-        );
+        return Point.lerp(a, b, t);
     }
 
     static splitQuadraticBezier(p0, p1, p2, t = 0.5) {
@@ -308,7 +305,7 @@ export default class App {
     }
 
     static arePointsClose(a, b, epsilon = 1e-6) {
-        return Math.abs(a.x - b.x) <= epsilon && Math.abs(a.y - b.y) <= epsilon;
+        return Point.areClose(a, b, epsilon);
     }
 
     static mergeQuadraticBezier(left, right, t = 0.5, epsilon = 1e-6) {
@@ -322,23 +319,15 @@ export default class App {
         const [p0, q0] = left;
         const [r0, q1, p2] = right;
 
-        const joined = Math.abs(r0.x - left[2].x) <= epsilon && Math.abs(r0.y - left[2].y) <= epsilon;
+        const joined = Point.areClose(r0, left[2], epsilon);
         if (!joined) {
             throw new Error("Les 2 segments ne se rejoignent pas au meme point");
         }
 
-        const p1FromQ0 = new Point(
-            (q0.x - (1 - t) * p0.x) / t,
-            (q0.y - (1 - t) * p0.y) / t
-        );
-        const p1FromQ1 = new Point(
-            (q1.x - t * p2.x) / (1 - t),
-            (q1.y - t * p2.y) / (1 - t),
-        );
+        const p1FromQ0 = Point.difference(q0, Point.product(p0, 1 - t)).divide(t);
+        const p1FromQ1 = Point.difference(q1, Point.product(p2, t)).divide(1 - t);
 
-        const consistent =
-            Math.abs(p1FromQ0.x - p1FromQ1.x) <= epsilon &&
-            Math.abs(p1FromQ0.y - p1FromQ1.y) <= epsilon;
+        const consistent = Point.areClose(p1FromQ0, p1FromQ1, epsilon);
 
         return {
             curve: [p0, p1FromQ0, p2],
@@ -349,6 +338,8 @@ export default class App {
     }
 
     static mergeCubicBezier(left, right, t = 0.5, epsilon = 1e-6) {
+        console.log(left);
+        
         if (!Array.isArray(left) || !Array.isArray(right) || left.length !== 4 || right.length !== 4) {
             throw new Error("left et right doivent etre des tableaux de 4 points");
         }
@@ -359,34 +350,40 @@ export default class App {
         const [p0, a0, b0, c0] = left;
         const [c1, b1, a2, p3] = right;
 
-        const joined = Math.abs(c0.x - c1.x) <= epsilon && Math.abs(c0.y - c1.y) <= epsilon;
+        const joined = Point.areClose(c0, c1, epsilon);
         if (!joined) {
             throw new Error("Les 2 segments ne se rejoignent pas au meme point");
         }
 
-        const p1 = {
-            x: (a0.x - (1 - t) * p0.x) / t,
-            y: (a0.y - (1 - t) * p0.y) / t,
-        };
+        // const p1 = new Point(
+        //     (a0.x - (1 - t) * p0.x) / t,
+        //     (a0.y - (1 - t) * p0.y) / t
+        // );
+        // const p1 = Point.difference(a0, Point.product(p0, 1 - t)).divide(t);
+        const p1 = Point.unlerp(a0, p0, t);
 
-        const p2FromA2 = {
-            x: (a2.x - t * p3.x) / (1 - t),
-            y: (a2.y - t * p3.y) / (1 - t),
-        };
+        // const p2FromA2 = new Point(
+        //     (a2.x - t * p3.x) / (1 - t),
+        //     (a2.y - t * p3.y) / (1 - t),
+        // );
+        const p2FromA2 = Point.unlerp(a2, p3, 1 - t);
+        console.log(p2FromA2, Point.unlerp(p3, a2, t));
+        
 
-        const a1FromB0 = {
-            x: (b0.x - (1 - t) * a0.x) / t,
-            y: (b0.y - (1 - t) * a0.y) / t,
-        };
-        const a1FromB1 = {
-            x: (b1.x - t * a2.x) / (1 - t),
-            y: (b1.y - t * a2.y) / (1 - t),
-        };
+        const a1FromB0 = new Point(
+            (b0.x - (1 - t) * a0.x) / t,
+            (b0.y - (1 - t) * a0.y) / t
+        );
 
-        const p2FromA1 = {
-            x: (a1FromB0.x - (1 - t) * p1.x) / t,
-            y: (a1FromB0.y - (1 - t) * p1.y) / t,
-        };
+        const a1FromB1 = new Point(
+            (b1.x - t * a2.x) / (1 - t),
+            (b1.y - t * a2.y) / (1 - t),
+        );
+
+        const p2FromA1 = new Point(
+            (a1FromB0.x - (1 - t) * p1.x) / t,
+            (a1FromB0.y - (1 - t) * p1.y) / t
+        );
 
         const consistent =
             this.arePointsClose(a1FromB0, a1FromB1, epsilon) &&
@@ -405,13 +402,13 @@ export default class App {
     }
 
     static testSplitQuadraticBezier() {
-        const p0 = { x: 0, y: 0 };
-        const p1 = { x: 10, y: 20 };
-        const p2 = { x: 20, y: 0 };
+        const p0 = new Point(0, 0);
+        const p1 = new Point(10, 20);
+        const p2 = new Point(20, 0);
         const t = 0.5;
 
         const { left, right, splitPoint } = this.splitQuadraticBezier(p0, p1, p2, t);
-        const expectedSplit = { x: 10, y: 10 };
+        const expectedSplit = new Point(10, 10);
 
         const ok =
             this.arePointsClose(left[0], p0) &&
@@ -432,9 +429,9 @@ export default class App {
     }
 
     static testMergeQuadraticBezier() {
-        const p0 = { x: 0, y: 0 };
-        const p1 = { x: 10, y: 20 };
-        const p2 = { x: 20, y: 0 };
+        const p0 = new Point(0, 0);
+        const p1 = new Point(10, 20);
+        const p2 = new Point(20, 0);
         const t = 0.5;
 
         const split = this.splitQuadraticBezier(p0, p1, p2, t);
@@ -455,10 +452,10 @@ export default class App {
     }
 
     static testSplitCubicBezier() {
-        const p0 = { x: 0, y: 0 };
-        const p1 = { x: 6, y: 15 };
-        const p2 = { x: 14, y: 15 };
-        const p3 = { x: 20, y: 0 };
+        const p0 = new Point(0, 0);
+        const p1 = new Point(6, 15);
+        const p2 = new Point(14, 15);
+        const p3 = new Point(20, 0);
         const t = 0.5;
 
         const split = this.splitCubicBezier(p0, p1, p2, p3, t);
@@ -476,10 +473,12 @@ export default class App {
     }
 
     static testMergeCubicBezier() {
-        const p0 = { x: 0, y: 0 };
-        const p1 = { x: 0, y: 20 };
-        const p2 = { x: 14, y: 20 };
-        const p3 = { x: 20, y: 0 };
+        console.log(this);
+        
+        const p0 = new Point(0, 0);
+        const p1 = new Point(0, 20);
+        const p2 = new Point(14, 20);
+        const p3 = new Point(20, 0);
         const t = 0.5;
 
         const split = this.splitCubicBezier(p0, p1, p2, p3, t);
@@ -540,6 +539,7 @@ export default class App {
         // Test Inkscape merge examples
         const example3Input = "m 128,272 c 8,-80 42.51245,-160 104,-160 40,48 56,152 64,232";
         const example3Optimized = this.optimizePathMerge(example3Input);
+        console.log(example3Optimized);
 
         appRoot.innerHTML = `
             <section>
@@ -557,7 +557,7 @@ export default class App {
      */
     static parsePathString(pathStr) {
         const segments = [];
-        let currentPos = { x: 0, y: 0 };
+        let currentPos = new Point(0, 0);
         const regex = /([mMcC])([\d\s,.\-e]+)/g;
         let match;
 
@@ -573,14 +573,14 @@ export default class App {
                     const x = args[i];
                     const y = args[i + 1];
                     if (isRelative) {
-                        currentPos = { x: currentPos.x + x, y: currentPos.y + y };
+                        currentPos = new Point(currentPos.x + x, currentPos.y + y);
                     } else {
-                        currentPos = { x, y };
+                        currentPos = new Point(x, y);
                     }
                     segments.push({
                         type: "moveto",
                         isRelative,
-                        point: { ...currentPos },
+                        point: currentPos.clone(),
                     });
                 }
             } else if (cmd === "c" || cmd === "C") {
@@ -598,22 +598,22 @@ export default class App {
                         segments.push({
                             type: "cubic",
                             isRelative,
-                            start: { ...currentPos },
-                            cp1: { x: currentPos.x + cp1x, y: currentPos.y + cp1y },
-                            cp2: { x: currentPos.x + cp2x, y: currentPos.y + cp2y },
-                            end: { x: currentPos.x + endx, y: currentPos.y + endy },
+                            start: currentPos.clone(),
+                            cp1: new Point(currentPos.x + cp1x, currentPos.y + cp1y),
+                            cp2: new Point(currentPos.x + cp2x, currentPos.y + cp2y),
+                            end: new Point(currentPos.x + endx, currentPos.y + endy),
                         });
-                        currentPos = { x: currentPos.x + endx, y: currentPos.y + endy };
+                        currentPos = new Point(currentPos.x + endx, currentPos.y + endy);
                     } else {
                         segments.push({
                             type: "cubic",
                             isRelative,
-                            start: { ...currentPos },
-                            cp1: { x: cp1x, y: cp1y },
-                            cp2: { x: cp2x, y: cp2y },
-                            end: { x: endx, y: endy },
+                            start: currentPos.clone(),
+                            cp1: new Point(cp1x, cp1y),
+                            cp2: new Point(cp2x, cp2y),
+                            end: new Point(endx, endy),
                         });
-                        currentPos = { x: endx, y: endy };
+                        currentPos = new Point(endx, endy);
                     }
                 }
             }
@@ -630,8 +630,8 @@ export default class App {
         // Si aucun point intermédiaire, utiliser les tangentes directement
         if (!intermediatePoints || intermediatePoints.length === 0) {
             return {
-                cp1: { x: startPoint.x + tangentStart.x / 3, y: startPoint.y + tangentStart.y / 3 },
-                cp2: { x: endPoint.x - tangentEnd.x / 3, y: endPoint.y - tangentEnd.y / 3 },
+                cp1: new Point(startPoint.x + tangentStart.x / 3, startPoint.y + tangentStart.y / 3),
+                cp2: new Point(endPoint.x - tangentEnd.x / 3, endPoint.y - tangentEnd.y / 3),
             };
         }
 
@@ -695,8 +695,8 @@ export default class App {
         if (Math.abs(det) < 1e-10) {
             // Fallback
             return {
-                cp1: { x: startPoint.x + tangentStart.x / 3, y: startPoint.y + tangentStart.y / 3 },
-                cp2: { x: endPoint.x - tangentEnd.x / 3, y: endPoint.y - tangentEnd.y / 3 },
+                cp1: new Point(startPoint.x + tangentStart.x / 3, startPoint.y + tangentStart.y / 3),
+                cp2: new Point(endPoint.x - tangentEnd.x / 3, endPoint.y - tangentEnd.y / 3),
             };
         }
 
@@ -706,8 +706,8 @@ export default class App {
         const scale2Y = (sumT2_t1 * sumDyT2_t2 - sumT3_t1 * sumDyT2_t1) / det;
 
         return {
-            cp1: { x: startPoint.x + scale1X * tangentStart.x, y: startPoint.y + scale1Y * tangentStart.y },
-            cp2: { x: endPoint.x - scale2X * tangentEnd.x, y: endPoint.y - scale2Y * tangentEnd.y },
+            cp1: new Point(startPoint.x + scale1X * tangentStart.x, startPoint.y + scale1Y * tangentStart.y),
+            cp2: new Point(endPoint.x - scale2X * tangentEnd.x, endPoint.y - scale2Y * tangentEnd.y),
         };
     }
 
@@ -721,10 +721,10 @@ export default class App {
         const t2 = t * t;
         const t3 = t2 * t;
 
-        return {
-            x: mt3 * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t3 * p3.x,
-            y: mt3 * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y,
-        };
+        return new Point(
+            mt3 * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t3 * p3.x,
+            mt3 * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y
+        );
     }
 
     /**
@@ -743,34 +743,34 @@ export default class App {
 
         // Tangente au début: direction de cp1_first vers start
         const firstCubic = cubicSegments[0];
-        let tangentStart = {
-            x: firstCubic.cp1.x - firstCubic.start.x,
-            y: firstCubic.cp1.y - firstCubic.start.y,
-        };
+        let tangentStart = new Point(
+            firstCubic.cp1.x - firstCubic.start.x,
+            firstCubic.cp1.y - firstCubic.start.y
+        );
 
         // Si tangente dégénérée, utiliser direction vers le point final
         const mag1 = Math.sqrt(tangentStart.x * tangentStart.x + tangentStart.y * tangentStart.y);
         if (mag1 < 1e-6) {
-            tangentStart = {
-                x: endPoint.x - startPoint.x,
-                y: endPoint.y - startPoint.y,
-            };
+            tangentStart = new Point(
+                endPoint.x - startPoint.x,
+                endPoint.y - startPoint.y
+            );
         }
 
         // Tangente à la fin: direction de end vers cp2_last
         const lastCubic = cubicSegments[cubicSegments.length - 1];
-        let tangentEnd = {
-            x: lastCubic.end.x - lastCubic.cp2.x,
-            y: lastCubic.end.y - lastCubic.cp2.y,
-        };
+        let tangentEnd = new Point(
+            lastCubic.end.x - lastCubic.cp2.x,
+            lastCubic.end.y - lastCubic.cp2.y
+        );
 
         // Si tangente dégénérée, utiliser direction de start vers end
         const mag2 = Math.sqrt(tangentEnd.x * tangentEnd.x + tangentEnd.y * tangentEnd.y);
         if (mag2 < 1e-6) {
-            tangentEnd = {
-                x: endPoint.x - startPoint.x,
-                y: endPoint.y - startPoint.y,
-            };
+            tangentEnd = new Point(
+                endPoint.x - startPoint.x,
+                endPoint.y - startPoint.y
+            );
         }
 
         // Collecter les points intermédiaires
@@ -836,21 +836,18 @@ export default class App {
         for (const group of groups) {
             if (group.moveto) {
                 const movePoint = group.moveto.point;
-                result.pathString += `m ${movePoint.x},${movePoint.y} `;
+                result.pathString += `m ${movePoint} `;
             }
 
             if (group.cubics.length > 1) {
                 // Dense-sampling chord-length fitting (main method)
                 const merged = this.mergeConsecutiveCubicsChordLength(group.cubics);
 
-                const deltaX1 = merged.cp1.x - merged.start.x;
-                const deltaY1 = merged.cp1.y - merged.start.y;
-                const deltaX2 = merged.cp2.x - merged.start.x;
-                const deltaY2 = merged.cp2.y - merged.start.y;
-                const deltaX3 = merged.end.x - merged.start.x;
-                const deltaY3 = merged.end.y - merged.start.y;
+                const delta1 = Point.difference(merged.cp1, merged.start);
+                const delta2 = Point.difference(merged.cp2, merged.start);
+                const delta3 = Point.difference(merged.end, merged.start);
 
-                result.pathString += `c ${deltaX1.toFixed(5)},${deltaY1.toFixed(5)} ${deltaX2.toFixed(5)},${deltaY2.toFixed(5)} ${deltaX3.toFixed(5)},${deltaY3.toFixed(5)} `;
+                result.pathString += `c ${delta1} ${delta2} ${delta3} `;
 
                 result.details.push({
                     originalCount: group.cubics.length,
@@ -861,14 +858,11 @@ export default class App {
             } else if (group.cubics.length === 1) {
                 // Une seule cubique, juste la copier
                 const cubic = group.cubics[0];
-                const deltaX1 = cubic.cp1.x - cubic.start.x;
-                const deltaY1 = cubic.cp1.y - cubic.start.y;
-                const deltaX2 = cubic.cp2.x - cubic.start.x;
-                const deltaY2 = cubic.cp2.y - cubic.start.y;
-                const deltaX3 = cubic.end.x - cubic.start.x;
-                const deltaY3 = cubic.end.y - cubic.start.y;
+                const delta1 = Point.difference(cubic.cp1, cubic.start);
+                const delta2 = Point.difference(cubic.cp2, cubic.start);
+                const delta3 = Point.difference(cubic.end, cubic.start);
 
-                result.pathString += `c ${deltaX1},${deltaY1} ${deltaX2},${deltaY2} ${deltaX3},${deltaY3} `;
+                result.pathString += `c ${delta1} ${delta2} ${delta3} `;
             }
         }
 
@@ -882,15 +876,14 @@ export default class App {
         const segsBefore = this.parsePathString(pathBefore);
         const segsAfter = this.parsePathString(pathAfter);
 
-        // Calculer le bounding box
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-
         const updateBounds = (point) => {
-            minX = Math.min(minX, point.x);
-            minY = Math.min(minY, point.y);
-            maxX = Math.max(maxX, point.x);
-            maxY = Math.max(maxY, point.y);
+            min = Point.min(min, point);
+            max = Point.max(max, point);
         };
+
+        // Calculer le bounding box
+        let min = new Point(Infinity, Infinity);
+        let max = new Point(-Infinity, -Infinity);
 
         // Parcourir les segments avant et après
         for (const seg of segsBefore) {
@@ -915,18 +908,19 @@ export default class App {
         }
 
         const padding = 50;
-        const width = maxX - minX + padding * 2;
-        const height = maxY - minY + padding * 2;
-        const viewBox = `${minX - padding} ${minY - padding} ${width} ${height}`;
+        const size = Point.difference(max, min).add(padding *2);
+        // const width = max.x - min.x + padding * 2;
+        // const height = max.y - min.y + padding * 2;
+        const viewBox = `${min.subtract(padding)} ${size.x} ${size.y}`;
 
         // Générer le SVG pour avant
         let svgBeforeContent = "";
         for (const seg of segsBefore) {
             if (seg.type === "cubic") {
                 // Tracer les control points et les lignes
-                svgBeforeContent += `<path d="M${seg.start.x},${seg.start.y} C${seg.cp1.x},${seg.cp1.y} ${seg.cp2.x},${seg.cp2.y} ${seg.end.x},${seg.end.y}" fill="none" stroke="#0f172a" stroke-width="2" />`;
+                svgBeforeContent += `<path d="M${seg.start} C${seg.cp1} ${seg.cp2} ${seg.end}" fill="none" stroke="#0f172a" stroke-width="2" />`;
                 // Polygon des control points
-                svgBeforeContent += `<polyline points="${seg.start.x},${seg.start.y} ${seg.cp1.x},${seg.cp1.y} ${seg.cp2.x},${seg.cp2.y} ${seg.end.x},${seg.end.y}" fill="none" stroke="#9ca3af" stroke-width="0.5" stroke-dasharray="2 2" />`;
+                svgBeforeContent += `<polyline points="${seg.start} ${seg.cp1} ${seg.cp2} ${seg.end}" fill="none" stroke="#9ca3af" stroke-width="0.5" stroke-dasharray="2 2" />`;
                 // Points
                 svgBeforeContent += `<circle cx="${seg.start.x}" cy="${seg.start.y}" r="2" fill="#0f172a" />`;
                 svgBeforeContent += `<circle cx="${seg.cp1.x}" cy="${seg.cp1.y}" r="1.5" fill="#2563eb" />`;
@@ -940,9 +934,9 @@ export default class App {
         for (const seg of segsAfter) {
             if (seg.type === "cubic") {
                 // Tracer la courbe fusionnée
-                svgAfterContent += `<path d="M${seg.start.x},${seg.start.y} C${seg.cp1.x},${seg.cp1.y} ${seg.cp2.x},${seg.cp2.y} ${seg.end.x},${seg.end.y}" fill="none" stroke="#16a34a" stroke-width="2" />`;
+                svgAfterContent += `<path d="M${seg.start} C${seg.cp1} ${seg.cp2} ${seg.end}" fill="none" stroke="#16a34a" stroke-width="2" />`;
                 // Polygon des control points
-                svgAfterContent += `<polyline points="${seg.start.x},${seg.start.y} ${seg.cp1.x},${seg.cp1.y} ${seg.cp2.x},${seg.cp2.y} ${seg.end.x},${seg.end.y}" fill="none" stroke="#9ca3af" stroke-width="0.5" stroke-dasharray="2 2" />`;
+                svgAfterContent += `<polyline points="${seg.start} ${seg.cp1} ${seg.cp2} ${seg.end}" fill="none" stroke="#9ca3af" stroke-width="0.5" stroke-dasharray="2 2" />`;
                 // Points
                 svgAfterContent += `<circle cx="${seg.start.x}" cy="${seg.start.y}" r="2" fill="#0f172a" />`;
                 svgAfterContent += `<circle cx="${seg.cp1.x}" cy="${seg.cp1.y}" r="1.5" fill="#dc2626" />`;
@@ -1004,21 +998,16 @@ export default class App {
 
         // --- Tangents at endpoints (preserved from input) ---
         const firstCubic = cubicSegments[0];
-        let tangentStart = {
-            x: firstCubic.cp1.x - firstCubic.start.x,
-            y: firstCubic.cp1.y - firstCubic.start.y,
-        };
+        let tangentStart = Point.difference(firstCubic.cp1, firstCubic.start);
+        
         if (Math.hypot(tangentStart.x, tangentStart.y) < 1e-6) {
-            tangentStart = { x: endPoint.x - startPoint.x, y: endPoint.y - startPoint.y };
+            tangentStart = Point.difference(endPoint, startPoint);
         }
 
         const lastCubic = cubicSegments[cubicSegments.length - 1];
-        let tangentEnd = {
-            x: lastCubic.end.x - lastCubic.cp2.x,
-            y: lastCubic.end.y - lastCubic.cp2.y,
-        };
+        let tangentEnd = Point.difference(lastCubic.end, lastCubic.cp2);
         if (Math.hypot(tangentEnd.x, tangentEnd.y) < 1e-6) {
-            tangentEnd = { x: endPoint.x - startPoint.x, y: endPoint.y - startPoint.y };
+            tangentEnd = Point.difference(endPoint, startPoint);
         }
 
         // --- Dense sampling: N points per segment (local t), Inkscape style ---
@@ -1037,9 +1026,8 @@ export default class App {
         // --- Chord-length parameterization ---
         const chordDists = [0];
         for (let i = 1; i < sampledPoints.length; i++) {
-            const dx = sampledPoints[i].x - sampledPoints[i - 1].x;
-            const dy = sampledPoints[i].y - sampledPoints[i - 1].y;
-            chordDists.push(chordDists[i - 1] + Math.sqrt(dx * dx + dy * dy));
+            const d = Point.difference(sampledPoints[i], sampledPoints[i - 1]);            
+            chordDists.push(chordDists[i - 1] + d.r);
         }
         const totalChord = chordDists[chordDists.length - 1];
         if (totalChord < 1e-10) {
@@ -1066,22 +1054,22 @@ export default class App {
     static _fitCubicLevien(startPoint, endPoint, points, tValues, tangentStart, tangentEnd) {
         const P0 = startPoint, P3 = endPoint;
 
-        const ts0mag = Math.hypot(tangentStart.x, tangentStart.y);
-        const te1mag = Math.hypot(tangentEnd.x, tangentEnd.y);
+        const ts0mag = tangentStart.r;
+        const te1mag = tangentEnd.r;
         if (ts0mag < 1e-10 || te1mag < 1e-10) {
             return this._fitCubicWithTValues(P0, P3, points, tValues, tangentStart, tangentEnd);
         }
-        const T0 = { x: tangentStart.x / ts0mag, y: tangentStart.y / ts0mag };
-        const T1 = { x: tangentEnd.x / te1mag, y: tangentEnd.y / te1mag };
+        const T0 = new Point(tangentStart.x / ts0mag, tangentStart.y / ts0mag);
+        const T1 = new Point(tangentEnd.x / te1mag, tangentEnd.y / te1mag);
         const dot01 = T0.x * T1.x + T0.y * T1.y;
 
         // Evaluate Bezier at t given cp1 and cp2
         const evalBez = (cp1, cp2, t) => {
             const mt = 1 - t, mt2 = mt * mt, mt3 = mt2 * mt, t2 = t * t, t3 = t2 * t;
-            return {
-                x: mt3 * P0.x + 3 * mt2 * t * cp1.x + 3 * mt * t2 * cp2.x + t3 * P3.x,
-                y: mt3 * P0.y + 3 * mt2 * t * cp1.y + 3 * mt * t2 * cp2.y + t3 * P3.y,
-            };
+            return new Point(
+                mt3 * P0.x + 3 * mt2 * t * cp1.x + 3 * mt * t2 * cp2.x + t3 * P3.x,
+                mt3 * P0.y + 3 * mt2 * t * cp1.y + 3 * mt * t2 * cp2.y + t3 * P3.y
+            );
         };
 
         // One LS step: fit arm lengths a,b given t-params (b0c/b3c baseline, unit tangents)
@@ -1102,8 +1090,8 @@ export default class App {
             const a = Math.max(0, (rhs0 * M11 - rhs1 * M01) / det);
             const b = Math.max(0, (M00 * rhs1 - M01 * rhs0) / det);
             return {
-                cp1: { x: P0.x + a * T0.x, y: P0.y + a * T0.y },
-                cp2: { x: P3.x - b * T1.x, y: P3.y - b * T1.y },
+                cp1: new Point(P0.x + a * T0.x, P0.y + a * T0.y),
+                cp2: new Point(P3.x - b * T1.x, P3.y - b * T1.y),
             };
         };
 
@@ -1151,29 +1139,20 @@ export default class App {
 
         // Extract tangents (same as before)
         const firstCubic = cubicSegments[0];
-        let tangentStart = {
-            x: firstCubic.cp1.x - firstCubic.start.x,
-            y: firstCubic.cp1.y - firstCubic.start.y,
-        };
-        const mag1 = Math.sqrt(tangentStart.x * tangentStart.x + tangentStart.y * tangentStart.y);
+        let tangentStart = new Point(
+            firstCubic.cp1.x - firstCubic.start.x,
+            firstCubic.cp1.y - firstCubic.start.y
+        );
+        const mag1 = tangentStart.r;
         if (mag1 < 1e-6) {
-            tangentStart = {
-                x: endPoint.x - startPoint.x,
-                y: endPoint.y - startPoint.y,
-            };
+            tangentStart = Point.difference(endPoint, startPoint);
         }
 
         const lastCubic = cubicSegments[cubicSegments.length - 1];
-        let tangentEnd = {
-            x: lastCubic.end.x - lastCubic.cp2.x,
-            y: lastCubic.end.y - lastCubic.cp2.y,
-        };
-        const mag2 = Math.sqrt(tangentEnd.x * tangentEnd.x + tangentEnd.y * tangentEnd.y);
+        let tangentEnd = Point.difference(lastCubic.end, lastCubic.cp2);
+        const mag2 = tangentEnd.r;
         if (mag2 < 1e-6) {
-            tangentEnd = {
-                x: endPoint.x - startPoint.x,
-                y: endPoint.y - startPoint.y,
-            };
+            tangentEnd = Point.difference(endPoint, startPoint);
         }
 
         // Collect intermediate points with arc-length parameterization
@@ -1187,9 +1166,8 @@ export default class App {
             for (let i = 1; i <= samples; i++) {
                 const t = i / samples;
                 const point = this.evaluateCubicBezier(p0, p1, p2, p3, t);
-                const dx = point.x - prevPoint.x;
-                const dy = point.y - prevPoint.y;
-                length += Math.sqrt(dx * dx + dy * dy);
+                const d = Point.difference(point, prevPoint);
+                length += d.r;
                 prevPoint = point;
             }
             return length;
@@ -1239,16 +1217,16 @@ export default class App {
         if (!points || points.length < 2) {
             return {
                 start: startPoint,
-                cp1: { x: startPoint.x + tangentStart.x / 3, y: startPoint.y + tangentStart.y / 3 },
-                cp2: { x: endPoint.x - tangentEnd.x / 3, y: endPoint.y - tangentEnd.y / 3 },
+                cp1: Point.add(startPoint, Point.divide(tangentStart, 3)),
+                cp2: Point.subtract(endPoint, Point.divide(tangentEnd, 3)),
                 end: endPoint,
             };
         }
 
         // Solve: cp1 = start + s1 * tangentStart, cp2 = end - s2 * tangentEnd
         let sumCoeff1Sq = 0, sumCoeff2Sq = 0, sumCoeff1Coeff2 = 0;
-        let sumResidX_coeff1 = 0, sumResidX_coeff2 = 0;
-        let sumResidY_coeff1 = 0, sumResidY_coeff2 = 0;
+        let sumResid_coeff1 = new Point(0, 0);
+        let sumResid_coeff2 = new Point(0, 0);
 
         for (let i = 1; i < points.length - 1; i++) {
             const t = tValues[i];
@@ -1265,30 +1243,27 @@ export default class App {
             const coeff2 = 3 * mt * t2;
 
             // Residual (what we need to fit)
-            const residX = point.x - (startPoint.x * mt3 + endPoint.x * t3);
-            const residY = point.y - (startPoint.y * mt3 + endPoint.y * t3);
+            const resid = Point.subtract(point, Point.add(Point.multiply(startPoint, mt3), Point.multiply(endPoint, t3)));
 
-            const c1TgX = coeff1 * tangentStart.x;
-            const c1TgY = coeff1 * tangentStart.y;
-            const c2TgX = coeff2 * tangentEnd.x;
-            const c2TgY = coeff2 * tangentEnd.y;
+            const c1Tg = Point.multiply(tangentStart, coeff1);
+            const c2Tg = Point.multiply(tangentEnd, coeff2);
 
-            sumCoeff1Sq += c1TgX * c1TgX + c1TgY * c1TgY;
-            sumCoeff2Sq += c2TgX * c2TgX + c2TgY * c2TgY;
-            sumCoeff1Coeff2 += c1TgX * c2TgX + c1TgY * c2TgY;
+            sumCoeff1Sq += c1Tg.r ** 2;
+            sumCoeff2Sq += c2Tg.r ** 2;
+            sumCoeff1Coeff2 += c1Tg.dot(c2Tg);
 
-            sumResidX_coeff1 += c1TgX * residX;
-            sumResidX_coeff2 += c2TgX * residX;
-            sumResidY_coeff1 += c1TgY * residY;
-            sumResidY_coeff2 += c2TgY * residY;
+            sumResidX_coeff1 += c1Tg.x * resid.x;
+            sumResidY_coeff1 += c1Tg.y * resid.y;
+            sumResidX_coeff2 += c2Tg.x * resid.x;
+            sumResidY_coeff2 += c2Tg.y * resid.y;
         }
 
         const det = sumCoeff1Sq * sumCoeff2Sq - sumCoeff1Coeff2 * sumCoeff1Coeff2;
         if (Math.abs(det) < 1e-10) {
             return {
                 start: startPoint,
-                cp1: { x: startPoint.x + tangentStart.x / 3, y: startPoint.y + tangentStart.y / 3 },
-                cp2: { x: endPoint.x - tangentEnd.x / 3, y: endPoint.y - tangentEnd.y / 3 },
+                cp1: new Point(startPoint.x + tangentStart.x / 3, startPoint.y + tangentStart.y / 3),
+                cp2: new Point(endPoint.x - tangentEnd.x / 3, endPoint.y - tangentEnd.y / 3),
                 end: endPoint,
             };
         }
@@ -1300,8 +1275,8 @@ export default class App {
 
         return {
             start: startPoint,
-            cp1: { x: startPoint.x + scale1X * tangentStart.x, y: startPoint.y + scale1Y * tangentStart.y },
-            cp2: { x: endPoint.x - scale2X * tangentEnd.x, y: endPoint.y - scale2Y * tangentEnd.y },
+            cp1: new Point(startPoint.x + scale1X * tangentStart.x, startPoint.y + scale1Y * tangentStart.y),
+            cp2: new Point(endPoint.x - scale2X * tangentEnd.x, endPoint.y - scale2Y * tangentEnd.y),
             end: endPoint,
         };
     }
