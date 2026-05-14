@@ -1,528 +1,13 @@
-import { parse as parseSvg } from "svgson";
-import { SVGPathData } from "svg-pathdata";
-import { Point } from "./Point.js";
+import { Path } from "./Svg/Path.js";
+import { Point } from "./Geometry/Point.js";
 
 export default class App {
     static formatJson(value) {
         return JSON.stringify(value, null, 2);
     }
 
-    static pointToStr(p) {
-        return p.toString(" ");
-    }
 
-    static quadraticPathFromPoints(p0, p1, p2) {
-        return `M ${p0} Q ${p1} ${p2}`;
-    }
 
-    static cubicPathFromPoints(p0, p1, p2, p3) {
-        return `M ${p0} C ${p1} ${p2} ${p3}`;
-    }
-
-    static polylinePath(points) {
-        return points.map((p, index) => `${index === 0 ? "M" : "L"} ${p}`).join(" ");
-    }
-
-    static renderPoint(p, label, color) {
-        return `
-            <g>
-                <circle cx="${p.x}" cy="${p.y}" r="0.55" fill="${color}" />
-                <text x="${p.x + 0.7}" y="${p.y - 0.7}" font-size="1.1" fill="#1f2937">${label}</text>
-            </g>
-        `;
-    }
-
-    static buildBezierSceneSvg({ p0, p1, p2, originalCurve, leftCurve, rightCurve, split }) {
-        const controlPolygon = this.polylinePath([p0, p1, p2]);
-        const originalPath = originalCurve ? this.quadraticPathFromPoints(originalCurve[0], originalCurve[1], originalCurve[2]) : "";
-        const leftPath = leftCurve ? this.quadraticPathFromPoints(leftCurve[0], leftCurve[1], leftCurve[2]) : "";
-        const rightPath = rightCurve ? this.quadraticPathFromPoints(rightCurve[0], rightCurve[1], rightCurve[2]) : "";
-
-        const q0 = split ? split.left[1] : null;
-        const q1 = split ? split.right[1] : null;
-        const r = split ? split.splitPoint : null;
-
-        const pointsSvg = [
-            this.renderPoint(p0, "P0", "#0f172a"),
-            this.renderPoint(p1, "P1", "#0f172a"),
-            this.renderPoint(p2, "P2", "#0f172a"),
-            q0 ? this.renderPoint(q0, "Q0", "#2563eb") : "",
-            q1 ? this.renderPoint(q1, "Q1", "#16a34a") : "",
-            r ? this.renderPoint(r, "R", "#dc2626") : "",
-        ].join("");
-
-        return `
-            <svg viewBox="-2 -3 26 26" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bezier demo" style="width:100%;background:#f8fafc;border:1px solid #d1d5db;border-radius:8px;padding:8px;box-sizing:border-box;">
-                <path d="${controlPolygon}" fill="none" stroke="#9ca3af" stroke-width="0.25" stroke-dasharray="0.7 0.6" />
-                ${originalPath ? `<path d="${originalPath}" fill="none" stroke="#0f172a" stroke-width="0.5" />` : ""}
-                ${leftPath ? `<path d="${leftPath}" fill="none" stroke="#2563eb" stroke-width="0.5" />` : ""}
-                ${rightPath ? `<path d="${rightPath}" fill="none" stroke="#16a34a" stroke-width="0.5" />` : ""}
-                ${pointsSvg}
-            </svg>
-        `;
-    }
-
-    static buildBeforeAfterBezierHtml(p0, p1, p2, split, mergedCurve) {
-        const splitBeforeSvg = this.buildBezierSceneSvg({
-            p0,
-            p1,
-            p2,
-            originalCurve: [p0, p1, p2],
-        });
-        const splitAfterSvg = this.buildBezierSceneSvg({
-            p0,
-            p1,
-            p2,
-            leftCurve: split.left,
-            rightCurve: split.right,
-            split,
-        });
-        const mergeBeforeSvg = this.buildBezierSceneSvg({
-            p0,
-            p1,
-            p2,
-            leftCurve: split.left,
-            rightCurve: split.right,
-            split,
-        });
-        const mergeAfterSvg = this.buildBezierSceneSvg({
-            p0,
-            p1,
-            p2,
-            originalCurve: mergedCurve,
-            split,
-        });
-
-        return `
-            <section>
-                <h2>Cission (split) - avant/apres</h2>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
-                    <article>
-                        <h3>Avant cission</h3>
-                        ${splitBeforeSvg}
-                    </article>
-                    <article>
-                        <h3>Apres cission</h3>
-                        ${splitAfterSvg}
-                    </article>
-                </div>
-            </section>
-            <section>
-                <h2>Fusion (merge) - avant/apres</h2>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
-                    <article>
-                        <h3>Avant fusion</h3>
-                        ${mergeBeforeSvg}
-                    </article>
-                    <article>
-                        <h3>Apres fusion</h3>
-                        ${mergeAfterSvg}
-                    </article>
-                </div>
-            </section>
-        `;
-    }
-
-    static buildCubicSceneSvg({ p0, p1, p2, p3, originalCurve, leftCurve, rightCurve, split }) {
-        const controlPolygon = this.polylinePath([p0, p1, p2, p3]);
-        const originalPath = originalCurve ? this.cubicPathFromPoints(originalCurve[0], originalCurve[1], originalCurve[2], originalCurve[3]) : "";
-        const leftPath = leftCurve ? this.cubicPathFromPoints(leftCurve[0], leftCurve[1], leftCurve[2], leftCurve[3]) : "";
-        const rightPath = rightCurve ? this.cubicPathFromPoints(rightCurve[0], rightCurve[1], rightCurve[2], rightCurve[3]) : "";
-
-        const a0 = split ? split.a0 : null;
-        const a1 = split ? split.a1 : null;
-        const a2 = split ? split.a2 : null;
-        const b0 = split ? split.b0 : null;
-        const b1 = split ? split.b1 : null;
-        const c = split ? split.splitPoint : null;
-
-        const pointsSvg = [
-            this.renderPoint(p0, "P0", "#0f172a"),
-            this.renderPoint(p1, "P1", "#0f172a"),
-            this.renderPoint(p2, "P2", "#0f172a"),
-            this.renderPoint(p3, "P3", "#0f172a"),
-            a0 ? this.renderPoint(a0, "A0", "#2563eb") : "",
-            a1 ? this.renderPoint(a1, "A1", "#2563eb") : "",
-            a2 ? this.renderPoint(a2, "A2", "#16a34a") : "",
-            b0 ? this.renderPoint(b0, "B0", "#0ea5e9") : "",
-            b1 ? this.renderPoint(b1, "B1", "#22c55e") : "",
-            c ? this.renderPoint(c, "C", "#dc2626") : "",
-        ].join("");
-
-        return `
-            <svg viewBox="-2 -3 26 26" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bezier cubic demo" style="width:100%;background:#f8fafc;border:1px solid #d1d5db;border-radius:8px;padding:8px;box-sizing:border-box;">
-                <path d="${controlPolygon}" fill="none" stroke="#9ca3af" stroke-width="0.25" stroke-dasharray="0.7 0.6" />
-                ${originalPath ? `<path d="${originalPath}" fill="none" stroke="#0f172a" stroke-width="0.5" />` : ""}
-                ${leftPath ? `<path d="${leftPath}" fill="none" stroke="#2563eb" stroke-width="0.5" />` : ""}
-                ${rightPath ? `<path d="${rightPath}" fill="none" stroke="#16a34a" stroke-width="0.5" />` : ""}
-                ${pointsSvg}
-            </svg>
-        `;
-    }
-
-    static buildBeforeAfterCubicHtml(p0, p1, p2, p3, split, mergedCurve) {
-        const splitBeforeSvg = this.buildCubicSceneSvg({
-            p0,
-            p1,
-            p2,
-            p3,
-            originalCurve: [p0, p1, p2, p3],
-        });
-        const splitAfterSvg = this.buildCubicSceneSvg({
-            p0,
-            p1,
-            p2,
-            p3,
-            leftCurve: split.left,
-            rightCurve: split.right,
-            split,
-        });
-        const mergeBeforeSvg = this.buildCubicSceneSvg({
-            p0,
-            p1,
-            p2,
-            p3,
-            leftCurve: split.left,
-            rightCurve: split.right,
-            split,
-        });
-        const mergeAfterSvg = this.buildCubicSceneSvg({
-            p0,
-            p1,
-            p2,
-            p3,
-            originalCurve: mergedCurve,
-            split,
-        });
-
-        return `
-            <section>
-                <h2>Cission cubique (split) - avant/apres</h2>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
-                    <article>
-                        <h3>Avant cission</h3>
-                        ${splitBeforeSvg}
-                    </article>
-                    <article>
-                        <h3>Apres cission</h3>
-                        ${splitAfterSvg}
-                    </article>
-                </div>
-            </section>
-            <section>
-                <h2>Fusion cubique (merge) - avant/apres</h2>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
-                    <article>
-                        <h3>Avant fusion</h3>
-                        ${mergeBeforeSvg}
-                    </article>
-                    <article>
-                        <h3>Apres fusion</h3>
-                        ${mergeAfterSvg}
-                    </article>
-                </div>
-            </section>
-        `;
-    }
-
-    static parsePathData(d) {
-        if (typeof d !== "string" || d.trim() === "") {
-            return [];
-        }
-        return new SVGPathData(d).commands;
-    }
-
-    static collectPathsFromSvgNode(node, acc = []) {
-        if (!node || typeof node !== "object") {
-            return acc;
-        }
-
-        if (node.name === "path" && node.attributes && typeof node.attributes.d === "string") {
-            acc.push({
-                d: node.attributes.d,
-                commands: this.parsePathData(node.attributes.d),
-                attributes: node.attributes,
-            });
-        }
-
-        if (Array.isArray(node.children)) {
-            node.children.forEach(child => this.collectPathsFromSvgNode(child, acc));
-        }
-
-        return acc;
-    }
-
-    static async deconstructSvg(svgMarkup) {
-        if (typeof svgMarkup !== "string" || svgMarkup.trim() === "") {
-            throw new Error("svgMarkup doit etre une chaine SVG non vide");
-        }
-
-        const ast = await parseSvg(svgMarkup);
-        const paths = this.collectPathsFromSvgNode(ast);
-
-        return {
-            ast,
-            paths,
-        };
-    }
-
-    static lerpPoint(a, b, t) {
-        return Point.lerp(a, b, t);
-    }
-
-    static splitQuadraticBezier(p0, p1, p2, t = 0.5) {
-        const q0 = this.lerpPoint(p0, p1, t);
-        const q1 = this.lerpPoint(p1, p2, t);
-        const r = this.lerpPoint(q0, q1, t);
-
-        return {
-            left: [p0, q0, r],
-            right: [r, q1, p2],
-            splitPoint: r,
-        };
-    }
-
-    static splitCubicBezier(p0, p1, p2, p3, t = 0.5) {
-        const a0 = this.lerpPoint(p0, p1, t);
-        const a1 = this.lerpPoint(p1, p2, t);
-        const a2 = this.lerpPoint(p2, p3, t);
-
-        const b0 = this.lerpPoint(a0, a1, t);
-        const b1 = this.lerpPoint(a1, a2, t);
-
-        const c = this.lerpPoint(b0, b1, t);
-
-        return {
-            left: [p0, a0, b0, c],
-            right: [c, b1, a2, p3],
-            splitPoint: c,
-            a0,
-            a1,
-            a2,
-            b0,
-            b1,
-        };
-    }
-
-    static arePointsClose(a, b, epsilon = 1e-6) {
-        return Point.areClose(a, b, epsilon);
-    }
-
-    static mergeQuadraticBezier(left, right, t = 0.5, epsilon = 1e-6) {
-        if (!Array.isArray(left) || !Array.isArray(right) || left.length !== 3 || right.length !== 3) {
-            throw new Error("left et right doivent etre des tableaux de 3 points");
-        }
-        if (t <= 0 || t >= 1) {
-            throw new Error("t doit etre strictement compris entre 0 et 1");
-        }
-
-        const [p0, q0] = left;
-        const [r0, q1, p2] = right;
-
-        const joined = Point.areClose(r0, left[2], epsilon);
-        if (!joined) {
-            throw new Error("Les 2 segments ne se rejoignent pas au meme point");
-        }
-
-        const p1FromQ0 = Point.difference(q0, Point.product(p0, 1 - t)).divide(t);
-        const p1FromQ1 = Point.difference(q1, Point.product(p2, t)).divide(1 - t);
-
-        const consistent = Point.areClose(p1FromQ0, p1FromQ1, epsilon);
-
-        return {
-            curve: [p0, p1FromQ0, p2],
-            consistent,
-            p1FromQ0,
-            p1FromQ1,
-        };
-    }
-
-    static mergeCubicBezier(left, right, t = 0.5, epsilon = 1e-6) {
-        console.log(left);
-        
-        if (!Array.isArray(left) || !Array.isArray(right) || left.length !== 4 || right.length !== 4) {
-            throw new Error("left et right doivent etre des tableaux de 4 points");
-        }
-        if (t <= 0 || t >= 1) {
-            throw new Error("t doit etre strictement compris entre 0 et 1");
-        }
-
-        const [p0, a0, b0, c0] = left;
-        const [c1, b1, a2, p3] = right;
-
-        const joined = Point.areClose(c0, c1, epsilon);
-        if (!joined) {
-            throw new Error("Les 2 segments ne se rejoignent pas au meme point");
-        }
-
-        // const p1 = new Point(
-        //     (a0.x - (1 - t) * p0.x) / t,
-        //     (a0.y - (1 - t) * p0.y) / t
-        // );
-        // const p1 = Point.difference(a0, Point.product(p0, 1 - t)).divide(t);
-        const p1 = Point.unlerp(a0, p0, t);
-
-        // const p2FromA2 = new Point(
-        //     (a2.x - t * p3.x) / (1 - t),
-        //     (a2.y - t * p3.y) / (1 - t),
-        // );
-        const p2FromA2 = Point.unlerp(a2, p3, 1 - t);
-        console.log(p2FromA2, Point.unlerp(p3, a2, t));
-        
-
-        const a1FromB0 = new Point(
-            (b0.x - (1 - t) * a0.x) / t,
-            (b0.y - (1 - t) * a0.y) / t
-        );
-
-        const a1FromB1 = new Point(
-            (b1.x - t * a2.x) / (1 - t),
-            (b1.y - t * a2.y) / (1 - t),
-        );
-
-        const p2FromA1 = new Point(
-            (a1FromB0.x - (1 - t) * p1.x) / t,
-            (a1FromB0.y - (1 - t) * p1.y) / t
-        );
-
-        const consistent =
-            this.arePointsClose(a1FromB0, a1FromB1, epsilon) &&
-            this.arePointsClose(p2FromA1, p2FromA2, epsilon);
-
-        return {
-            curve: [p0, p1, p2FromA2, p3],
-            consistent,
-            diagnostics: {
-                a1FromB0,
-                a1FromB1,
-                p2FromA1,
-                p2FromA2,
-            },
-        };
-    }
-
-    static testSplitQuadraticBezier() {
-        const p0 = new Point(0, 0);
-        const p1 = new Point(10, 20);
-        const p2 = new Point(20, 0);
-        const t = 0.5;
-
-        const { left, right, splitPoint } = this.splitQuadraticBezier(p0, p1, p2, t);
-        const expectedSplit = new Point(10, 10);
-
-        const ok =
-            this.arePointsClose(left[0], p0) &&
-            this.arePointsClose(right[2], p2) &&
-            this.arePointsClose(left[2], right[0]) &&
-            this.arePointsClose(splitPoint, expectedSplit);
-
-        return {
-            name: "testSplitQuadraticBezier",
-            ok,
-            details: {
-                left,
-                right,
-                splitPoint,
-                expectedSplit,
-            },
-        };
-    }
-
-    static testMergeQuadraticBezier() {
-        const p0 = new Point(0, 0);
-        const p1 = new Point(10, 20);
-        const p2 = new Point(20, 0);
-        const t = 0.5;
-
-        const split = this.splitQuadraticBezier(p0, p1, p2, t);
-        const merged = this.mergeQuadraticBezier(split.left, split.right, t);
-        const [m0, m1, m2] = merged.curve;
-
-        const ok =
-            merged.consistent &&
-            this.arePointsClose(m0, p0) &&
-            this.arePointsClose(m1, p1) &&
-            this.arePointsClose(m2, p2);
-
-        return {
-            name: "testMergeQuadraticBezier",
-            ok,
-            details: merged,
-        };
-    }
-
-    static testSplitCubicBezier() {
-        const p0 = new Point(0, 0);
-        const p1 = new Point(6, 15);
-        const p2 = new Point(14, 15);
-        const p3 = new Point(20, 0);
-        const t = 0.5;
-
-        const split = this.splitCubicBezier(p0, p1, p2, p3, t);
-
-        const ok =
-            this.arePointsClose(split.left[0], p0) &&
-            this.arePointsClose(split.right[3], p3) &&
-            this.arePointsClose(split.left[3], split.right[0]);
-
-        return {
-            name: "testSplitCubicBezier",
-            ok,
-            details: split,
-        };
-    }
-
-    static testMergeCubicBezier() {
-        console.log(this);
-        
-        const p0 = new Point(0, 0);
-        const p1 = new Point(0, 20);
-        const p2 = new Point(14, 20);
-        const p3 = new Point(20, 0);
-        const t = 0.5;
-
-        const split = this.splitCubicBezier(p0, p1, p2, p3, t);
-        const merged = this.mergeCubicBezier(split.left, split.right, t);
-        const [m0, m1, m2, m3] = merged.curve;
-
-        const ok =
-            merged.consistent &&
-            this.arePointsClose(m0, p0) &&
-            this.arePointsClose(m1, p1) &&
-            this.arePointsClose(m2, p2) &&
-            this.arePointsClose(m3, p3);
-
-        return {
-            name: "testMergeCubicBezier",
-            ok,
-            details: merged,
-        };
-    }
-
-    static runBezierTests() {
-        const tests = [
-            this.testSplitQuadraticBezier(),
-            this.testMergeQuadraticBezier(),
-            this.testSplitCubicBezier(),
-            this.testMergeCubicBezier(),
-        ];
-        const allPassed = tests.every(test => test.ok);
-
-        console.group("Bezier tests");
-        tests.forEach(test => {
-            if (test.ok) {
-                console.log("PASS", test.name);
-            } else {
-                console.error("FAIL", test.name, test.details);
-            }
-        });
-        console.groupEnd();
-
-        return {
-            allPassed,
-            tests,
-        };
-    }
 
     static main() {
         this.renderExamples().catch(error => {
@@ -537,7 +22,10 @@ export default class App {
         }
 
         // Test Inkscape merge examples
-        const example3Input = "m 128,272 c 8,-80 42.51245,-160 104,-160 40,48 56,152 64,232";
+        // const example3Input = "m 128,272 c 8,-80 42.51245,-160 104,-160 40,48 56,152 64,232";
+        // const example3Input = "m 104,256 c 77.33333,-42.66667 154.66667,-85.33333 232,-128 16,82.66667 32,165.33333 48,248";
+        // const example3Input = "m 104,256 c 112,32 313.18864,8.01338 232,-128 -171.63358,31.80163 -40,200 48,248";
+        const example3Input = "m 104,256 c 112,32 192,-8 232,-128 8,144 -40,200 48,248 M 208,160 C 261.33333,125.33333 310.24477,29.343742 368,56 c 62.2495,28.73054 32,133.33333 48,200";
         const example3Optimized = this.optimizePathMerge(example3Input);
         console.log(example3Optimized);
 
@@ -556,10 +44,12 @@ export default class App {
      * Supporte: m (moveto), c (curveto cubique)
      */
     static parsePathString(pathStr) {
+        return Path.parse(pathStr);
         const segments = [];
         let currentPos = new Point(0, 0);
         const regex = /([mMcC])([\d\s,.\-e]+)/g;
         let match;
+        console.log(regex);
 
         while ((match = regex.exec(pathStr)) !== null) {
             const cmd = match[1];
@@ -570,12 +60,11 @@ export default class App {
                 // moveto
                 const isRelative = cmd === "m";
                 for (let i = 0; i < args.length; i += 2) {
-                    const x = args[i];
-                    const y = args[i + 1];
+                    const delta = new Point(args[i], args[i + 1]);
                     if (isRelative) {
-                        currentPos = new Point(currentPos.x + x, currentPos.y + y);
+                        currentPos.add(delta);
                     } else {
-                        currentPos = new Point(x, y);
+                        currentPos = delta;
                     }
                     segments.push({
                         type: "moveto",
@@ -587,38 +76,34 @@ export default class App {
                 // cubicTo
                 const isRelative = cmd === "c";
                 for (let i = 0; i < args.length; i += 6) {
-                    const cp1x = args[i];
-                    const cp1y = args[i + 1];
-                    const cp2x = args[i + 2];
-                    const cp2y = args[i + 3];
-                    const endx = args[i + 4];
-                    const endy = args[i + 5];
+                    const cp1 = new Point(args[i], args[i + 1]);
+                    const cp2 = new Point(args[i + 2], args[i + 3]);
+                    const end = new Point(args[i + 4], args[i + 5]);
 
                     if (isRelative) {
                         segments.push({
                             type: "cubic",
                             isRelative,
                             start: currentPos.clone(),
-                            cp1: new Point(currentPos.x + cp1x, currentPos.y + cp1y),
-                            cp2: new Point(currentPos.x + cp2x, currentPos.y + cp2y),
-                            end: new Point(currentPos.x + endx, currentPos.y + endy),
+                            cp1: Point.sum(currentPos, cp1),
+                            cp2: Point.sum(currentPos, cp2),
+                            end: Point.sum(currentPos, end),
                         });
-                        currentPos = new Point(currentPos.x + endx, currentPos.y + endy);
+                        currentPos = Point.sum(currentPos, end);
                     } else {
                         segments.push({
                             type: "cubic",
                             isRelative,
                             start: currentPos.clone(),
-                            cp1: new Point(cp1x, cp1y),
-                            cp2: new Point(cp2x, cp2y),
-                            end: new Point(endx, endy),
+                            cp1: cp1.clone(),
+                            cp2: cp2.clone(),
+                            end: end.clone(),
                         });
-                        currentPos = new Point(endx, endy);
+                        currentPos = end.clone();
                     }
                 }
             }
         }
-
         return segments;
     }
 
@@ -626,179 +111,23 @@ export default class App {
      * Fit une courbe cubique avec tangentes contraintes
      * Respecte les tangentes du début et de la fin
      */
-    static fitCubicBezierWithTangents(startPoint, endPoint, intermediatePoints, tangentStart, tangentEnd) {
-        // Si aucun point intermédiaire, utiliser les tangentes directement
-        if (!intermediatePoints || intermediatePoints.length === 0) {
-            return {
-                cp1: new Point(startPoint.x + tangentStart.x / 3, startPoint.y + tangentStart.y / 3),
-                cp2: new Point(endPoint.x - tangentEnd.x / 3, endPoint.y - tangentEnd.y / 3),
-            };
-        }
-
-        // Les control points sont exprimés comme :
-        // cp1 = start + t1 * tangentStart
-        // cp2 = end - t2 * tangentEnd
-        // où t1 et t2 sont des scalaires à trouver via least-squares
-
-        const n = intermediatePoints.length + 2;
-        const tValues = [];
-        for (let i = 0; i < n; i++) {
-            tValues.push(i / (n - 1));
-        }
-
-        // Résoudre pour t1 et t2
-        let sumT2_t2 = 0, sumT3_t2 = 0, sumT4_t2 = 0;
-        let sumT2_t1 = 0, sumT3_t1 = 0, sumT4_t1 = 0;
-        let sumT2_t1t2 = 0, sumT3_t1t2 = 0, sumT4_t1t2 = 0;
-
-        let sumDxT2_t1 = 0, sumDxT3_t1 = 0, sumDxT4_t1 = 0;
-        let sumDxT2_t2 = 0, sumDxT3_t2 = 0, sumDxT4_t2 = 0;
-        let sumDyT2_t1 = 0, sumDyT3_t1 = 0, sumDyT4_t1 = 0;
-        let sumDyT2_t2 = 0, sumDyT3_t2 = 0, sumDyT4_t2 = 0;
-
-        for (let i = 1; i < n - 1; i++) {
-            const t = tValues[i];
-            const point = intermediatePoints[i - 1];
-
-            const mt = 1 - t;
-            const mt2 = mt * mt;
-            const mt3 = mt2 * mt;
-            const t2 = t * t;
-            const t3 = t2 * t;
-
-            // Coefficient pour cp1: 3 * (1-t)^2 * t
-            const coeff1 = 3 * mt2 * t;
-            // Coefficient pour cp2: 3 * (1-t) * t^2
-            const coeff2 = 3 * mt * t2;
-
-            // Delta = point - (start*(1-t)^3 - end*t^3)
-            const deltaX = point.x - (startPoint.x * mt3 + endPoint.x * t3);
-            const deltaY = point.y - (startPoint.y * mt3 + endPoint.y * t3);
-
-            const c1TgX = coeff1 * tangentStart.x;
-            const c1TgY = coeff1 * tangentStart.y;
-            const c2TgX = coeff2 * tangentEnd.x;
-            const c2TgY = coeff2 * tangentEnd.y;
-
-            sumT2_t1 += c1TgX * c1TgX + c1TgY * c1TgY;
-            sumT3_t1 += c1TgX * c2TgX + c1TgY * c2TgY;
-            sumT2_t2 += c2TgX * c2TgX + c2TgY * c2TgY;
-
-            sumDxT2_t1 += c1TgX * deltaX;
-            sumDxT2_t2 += c2TgX * deltaX;
-            sumDyT2_t1 += c1TgY * deltaY;
-            sumDyT2_t2 += c2TgY * deltaY;
-        }
-
-        // Résoudre le système 2x2
-        const det = sumT2_t1 * sumT2_t2 - sumT3_t1 * sumT3_t1;
-        if (Math.abs(det) < 1e-10) {
-            // Fallback
-            return {
-                cp1: new Point(startPoint.x + tangentStart.x / 3, startPoint.y + tangentStart.y / 3),
-                cp2: new Point(endPoint.x - tangentEnd.x / 3, endPoint.y - tangentEnd.y / 3),
-            };
-        }
-
-        const scale1X = (sumDxT2_t1 * sumT2_t2 - sumDxT2_t2 * sumT3_t1) / det;
-        const scale1Y = (sumDyT2_t1 * sumT2_t2 - sumDyT2_t2 * sumT3_t1) / det;
-        const scale2X = (sumT2_t1 * sumDxT2_t2 - sumT3_t1 * sumDxT2_t1) / det;
-        const scale2Y = (sumT2_t1 * sumDyT2_t2 - sumT3_t1 * sumDyT2_t1) / det;
-
-        return {
-            cp1: new Point(startPoint.x + scale1X * tangentStart.x, startPoint.y + scale1Y * tangentStart.y),
-            cp2: new Point(endPoint.x - scale2X * tangentEnd.x, endPoint.y - scale2Y * tangentEnd.y),
-        };
-    }
-
-    /**
-     * Évaluer une courbe cubique Bézier à un paramètre t
-     */
     static evaluateCubicBezier(p0, p1, p2, p3, t) {
         const mt = 1 - t;
-        const mt2 = mt * mt;
+        const mt2 = mt ** 2;
         const mt3 = mt2 * mt;
         const t2 = t * t;
         const t3 = t2 * t;
 
-        return new Point(
-            mt3 * p0.x + 3 * mt2 * t * p1.x + 3 * mt * t2 * p2.x + t3 * p3.x,
-            mt3 * p0.y + 3 * mt2 * t * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y
+        return Point.sum(
+            Point.product(p0, mt3),
+            Point.product(p1, 3 * mt2 * t),
+            Point.product(p2, 3 * mt * t2),
+            Point.product(p3, t3)
         );
     }
 
     /**
      * Fusionner des courbes cubiques consécutives en une seule courbe optimisée
-     */
-    static mergeConsecutiveCubics(cubicSegments) {
-        if (!cubicSegments || cubicSegments.length === 0) {
-            return null;
-        }
-        if (cubicSegments.length === 1) {
-            return cubicSegments[0];
-        }
-
-        const startPoint = cubicSegments[0].start;
-        const endPoint = cubicSegments[cubicSegments.length - 1].end;
-
-        // Tangente au début: direction de cp1_first vers start
-        const firstCubic = cubicSegments[0];
-        let tangentStart = new Point(
-            firstCubic.cp1.x - firstCubic.start.x,
-            firstCubic.cp1.y - firstCubic.start.y
-        );
-
-        // Si tangente dégénérée, utiliser direction vers le point final
-        const mag1 = Math.sqrt(tangentStart.x * tangentStart.x + tangentStart.y * tangentStart.y);
-        if (mag1 < 1e-6) {
-            tangentStart = new Point(
-                endPoint.x - startPoint.x,
-                endPoint.y - startPoint.y
-            );
-        }
-
-        // Tangente à la fin: direction de end vers cp2_last
-        const lastCubic = cubicSegments[cubicSegments.length - 1];
-        let tangentEnd = new Point(
-            lastCubic.end.x - lastCubic.cp2.x,
-            lastCubic.end.y - lastCubic.cp2.y
-        );
-
-        // Si tangente dégénérée, utiliser direction de start vers end
-        const mag2 = Math.sqrt(tangentEnd.x * tangentEnd.x + tangentEnd.y * tangentEnd.y);
-        if (mag2 < 1e-6) {
-            tangentEnd = new Point(
-                endPoint.x - startPoint.x,
-                endPoint.y - startPoint.y
-            );
-        }
-
-        // Collecter les points intermédiaires
-        const intermediatePoints = [];
-        for (let i = 0; i < cubicSegments.length; i++) {
-            const seg = cubicSegments[i];
-            // Ajouter des points intermédiaires de la courbe (t=0.5)
-            const mid = this.evaluateCubicBezier(seg.start, seg.cp1, seg.cp2, seg.end, 0.5);
-            intermediatePoints.push(mid);
-            // Si ce n'est pas le dernier segment, ajouter aussi le point final
-            if (i < cubicSegments.length - 1) {
-                intermediatePoints.push(seg.end);
-            }
-        }
-
-        // Fit avec tangentes contraintes
-        const fitted = this.fitCubicBezierWithTangents(startPoint, endPoint, intermediatePoints, tangentStart, tangentEnd);
-
-        return {
-            start: startPoint,
-            cp1: fitted.cp1,
-            cp2: fitted.cp2,
-            end: endPoint,
-        };
-    }
-
-    /**
-     * Optimiser un path SVG en fusionnant les cubiques consécutives
      */
     static optimizePathMerge(pathStr) {
         const segments = this.parsePathString(pathStr);
@@ -908,10 +237,8 @@ export default class App {
         }
 
         const padding = 50;
-        const size = Point.difference(max, min).add(padding *2);
-        // const width = max.x - min.x + padding * 2;
-        // const height = max.y - min.y + padding * 2;
-        const viewBox = `${min.subtract(padding)} ${size.x} ${size.y}`;
+        const size = Point.difference(max, min).add(padding * 2);
+        const viewBox = `${min.subtract(padding)} ${size.toString(" ")}`;
 
         // Générer le SVG pour avant
         let svgBeforeContent = "";
@@ -922,10 +249,10 @@ export default class App {
                 // Polygon des control points
                 svgBeforeContent += `<polyline points="${seg.start} ${seg.cp1} ${seg.cp2} ${seg.end}" fill="none" stroke="#9ca3af" stroke-width="0.5" stroke-dasharray="2 2" />`;
                 // Points
-                svgBeforeContent += `<circle cx="${seg.start.x}" cy="${seg.start.y}" r="2" fill="#0f172a" />`;
-                svgBeforeContent += `<circle cx="${seg.cp1.x}" cy="${seg.cp1.y}" r="1.5" fill="#2563eb" />`;
-                svgBeforeContent += `<circle cx="${seg.cp2.x}" cy="${seg.cp2.y}" r="1.5" fill="#2563eb" />`;
-                svgBeforeContent += `<circle cx="${seg.end.x}" cy="${seg.end.y}" r="2" fill="#0f172a" />`;
+                svgBeforeContent += `<circle ${seg.start.toSvgCenter()} r="2" fill="#0f172a" />`;
+                svgBeforeContent += `<circle ${seg.cp1.toSvgCenter()} r="1.5" fill="#2563eb" />`;
+                svgBeforeContent += `<circle ${seg.cp2.toSvgCenter()} r="1.5" fill="#2563eb" />`;
+                svgBeforeContent += `<circle ${seg.end.toSvgCenter()} r="2" fill="#0f172a" />`;
             }
         }
 
@@ -938,10 +265,10 @@ export default class App {
                 // Polygon des control points
                 svgAfterContent += `<polyline points="${seg.start} ${seg.cp1} ${seg.cp2} ${seg.end}" fill="none" stroke="#9ca3af" stroke-width="0.5" stroke-dasharray="2 2" />`;
                 // Points
-                svgAfterContent += `<circle cx="${seg.start.x}" cy="${seg.start.y}" r="2" fill="#0f172a" />`;
-                svgAfterContent += `<circle cx="${seg.cp1.x}" cy="${seg.cp1.y}" r="1.5" fill="#dc2626" />`;
-                svgAfterContent += `<circle cx="${seg.cp2.x}" cy="${seg.cp2.y}" r="1.5" fill="#dc2626" />`;
-                svgAfterContent += `<circle cx="${seg.end.x}" cy="${seg.end.y}" r="2" fill="#0f172a" />`;
+                svgAfterContent += `<circle ${seg.start.toSvgCenter()} r="2" fill="#0f172a" />`;
+                svgAfterContent += `<circle ${seg.cp1.toSvgCenter()} r="1.5" fill="#dc2626" />`;
+                svgAfterContent += `<circle ${seg.cp2.toSvgCenter()} r="1.5" fill="#dc2626" />`;
+                svgAfterContent += `<circle ${seg.end.toSvgCenter()} r="2" fill="#0f172a" />`;
             }
         }
 
@@ -999,14 +326,14 @@ export default class App {
         // --- Tangents at endpoints (preserved from input) ---
         const firstCubic = cubicSegments[0];
         let tangentStart = Point.difference(firstCubic.cp1, firstCubic.start);
-        
-        if (Math.hypot(tangentStart.x, tangentStart.y) < 1e-6) {
+
+        if (tangentStart.r < 1e-6) {
             tangentStart = Point.difference(endPoint, startPoint);
         }
 
         const lastCubic = cubicSegments[cubicSegments.length - 1];
         let tangentEnd = Point.difference(lastCubic.end, lastCubic.cp2);
-        if (Math.hypot(tangentEnd.x, tangentEnd.y) < 1e-6) {
+        if (tangentEnd.r < 1e-6) {
             tangentEnd = Point.difference(endPoint, startPoint);
         }
 
@@ -1026,7 +353,7 @@ export default class App {
         // --- Chord-length parameterization ---
         const chordDists = [0];
         for (let i = 1; i < sampledPoints.length; i++) {
-            const d = Point.difference(sampledPoints[i], sampledPoints[i - 1]);            
+            const d = Point.difference(sampledPoints[i], sampledPoints[i - 1]);
             chordDists.push(chordDists[i - 1] + d.r);
         }
         const totalChord = chordDists[chordDists.length - 1];
@@ -1059,16 +386,18 @@ export default class App {
         if (ts0mag < 1e-10 || te1mag < 1e-10) {
             return this._fitCubicWithTValues(P0, P3, points, tValues, tangentStart, tangentEnd);
         }
-        const T0 = new Point(tangentStart.x / ts0mag, tangentStart.y / ts0mag);
-        const T1 = new Point(tangentEnd.x / te1mag, tangentEnd.y / te1mag);
-        const dot01 = T0.x * T1.x + T0.y * T1.y;
+        const T0 = Point.quotient(tangentStart, ts0mag);
+        const T1 = Point.quotient(tangentEnd, te1mag);
+        const dot01 = T0.dot(T1);
 
         // Evaluate Bezier at t given cp1 and cp2
         const evalBez = (cp1, cp2, t) => {
             const mt = 1 - t, mt2 = mt * mt, mt3 = mt2 * mt, t2 = t * t, t3 = t2 * t;
-            return new Point(
-                mt3 * P0.x + 3 * mt2 * t * cp1.x + 3 * mt * t2 * cp2.x + t3 * P3.x,
-                mt3 * P0.y + 3 * mt2 * t * cp1.y + 3 * mt * t2 * cp2.y + t3 * P3.y
+            return Point.sum(
+                Point.product(P0, mt3),
+                Point.product(cp1, 3 * mt2 * t),
+                Point.product(cp2, 3 * mt * t2),
+                Point.product(P3, t3)
             );
         };
 
@@ -1079,19 +408,18 @@ export default class App {
                 const t = tVs[i], t1 = 1 - t, t12 = t1 * t1, t2 = t * t;
                 const f0 = 3 * t12 * t, f1 = 3 * t1 * t2;
                 const b0c = t12 * (1 + 2 * t), b3c = t2 * (3 - 2 * t);
-                const Rx = points[i].x - b0c * P0.x - b3c * P3.x;
-                const Ry = points[i].y - b0c * P0.y - b3c * P3.y;
+                const r = Point.difference(points[i], Point.sum(Point.product(P0, b0c), Point.product(P3, b3c)));
                 M00 += f0 * f0; M01 -= f0 * f1 * dot01; M11 += f1 * f1;
-                rhs0 += f0 * (Rx * T0.x + Ry * T0.y);
-                rhs1 -= f1 * (Rx * T1.x + Ry * T1.y);
+                rhs0 += f0 * r.dot(T0);
+                rhs1 -= f1 * r.dot(T1);
             }
             const det = M00 * M11 - M01 * M01;
             if (Math.abs(det) < 1e-10) return null;
             const a = Math.max(0, (rhs0 * M11 - rhs1 * M01) / det);
             const b = Math.max(0, (M00 * rhs1 - M01 * rhs0) / det);
             return {
-                cp1: new Point(P0.x + a * T0.x, P0.y + a * T0.y),
-                cp2: new Point(P3.x - b * T1.x, P3.y - b * T1.y),
+                cp1: Point.sum(P0, Point.product(T0, a)),
+                cp2: Point.sum(P3, Point.product(T1, -b)),
             };
         };
 
@@ -1102,7 +430,7 @@ export default class App {
             let best = Infinity, bestT = t;
             for (let k = 0; k <= 400; k++) {
                 const tk = k / 400, B = evalBez(cp1, cp2, tk);
-                const d = (B.x - points[i].x) ** 2 + (B.y - points[i].y) ** 2;
+                const d = Point.difference(B, points[i]).r;
                 if (d < best) { best = d; bestT = tk; }
             }
             return bestT;
@@ -1117,8 +445,8 @@ export default class App {
             tCurr = reparameterize(result.cp1, result.cp2, tCurr);
             const next = fitStep(tCurr);
             if (!next) break;
-            const dcp1 = Math.hypot(next.cp1.x - result.cp1.x, next.cp1.y - result.cp1.y);
-            const dcp2 = Math.hypot(next.cp2.x - result.cp2.x, next.cp2.y - result.cp2.y);
+            const dcp1 = Point.difference(next.cp1, result.cp1).r;
+            const dcp2 = Point.difference(next.cp2, result.cp2).r;
             result = next;
             if (dcp1 < 0.001 && dcp2 < 0.001) break;
         }
@@ -1130,90 +458,9 @@ export default class App {
      * EXPERIMENTAL: Merge cubics using arc-length parameterization
      * Arc-length gives more accurate parameterization than chord-length
      */
-    static mergeConsecutiveCubicsArcLength(cubicSegments) {
-        if (!cubicSegments || cubicSegments.length === 0) return null;
-        if (cubicSegments.length === 1) return cubicSegments[0];
-
-        const startPoint = cubicSegments[0].start;
-        const endPoint = cubicSegments[cubicSegments.length - 1].end;
-
-        // Extract tangents (same as before)
-        const firstCubic = cubicSegments[0];
-        let tangentStart = new Point(
-            firstCubic.cp1.x - firstCubic.start.x,
-            firstCubic.cp1.y - firstCubic.start.y
-        );
-        const mag1 = tangentStart.r;
-        if (mag1 < 1e-6) {
-            tangentStart = Point.difference(endPoint, startPoint);
-        }
-
-        const lastCubic = cubicSegments[cubicSegments.length - 1];
-        let tangentEnd = Point.difference(lastCubic.end, lastCubic.cp2);
-        const mag2 = tangentEnd.r;
-        if (mag2 < 1e-6) {
-            tangentEnd = Point.difference(endPoint, startPoint);
-        }
-
-        // Collect intermediate points with arc-length parameterization
-        const pointsWithArcLength = [];
-        let totalArcLength = 0;
-
-        // Helper to compute arc-length approximation
-        const arcLengthStep = (p0, p1, p2, p3, samples = 10) => {
-            let length = 0;
-            let prevPoint = this.evaluateCubicBezier(p0, p1, p2, p3, 0);
-            for (let i = 1; i <= samples; i++) {
-                const t = i / samples;
-                const point = this.evaluateCubicBezier(p0, p1, p2, p3, t);
-                const d = Point.difference(point, prevPoint);
-                length += d.r;
-                prevPoint = point;
-            }
-            return length;
-        };
-
-        // First point
-        pointsWithArcLength.push({ point: startPoint, arcDist: 0 });
-
-        for (let i = 0; i < cubicSegments.length; i++) {
-            const seg = cubicSegments[i];
-
-            // Arc-length of this segment
-            const segmentArcLength = arcLengthStep(seg.start, seg.cp1, seg.cp2, seg.end, 15);
-
-            // Mid-point of this segment (t=0.5)
-            const mid = this.evaluateCubicBezier(seg.start, seg.cp1, seg.cp2, seg.end, 0.5);
-
-            // Approximate arc-length to midpoint (half of segment)
-            const midArcLength = segmentArcLength * 0.5;
-            totalArcLength += midArcLength;
-            pointsWithArcLength.push({ point: mid, arcDist: totalArcLength });
-
-            // If not last segment, add end point
-            if (i < cubicSegments.length - 1) {
-                totalArcLength += (segmentArcLength - midArcLength);
-                pointsWithArcLength.push({ point: seg.end, arcDist: totalArcLength });
-            }
-        }
-
-        // Add final segment arc-length for end point
-        const lastSeg = cubicSegments[cubicSegments.length - 1];
-        const lastSegArcLength = arcLengthStep(lastSeg.start, lastSeg.cp1, lastSeg.cp2, lastSeg.end, 15);
-        const lastMidArc = lastSegArcLength * 0.5;
-        totalArcLength -= lastMidArc;
-        totalArcLength += lastSegArcLength;
-        pointsWithArcLength.push({ point: endPoint, arcDist: totalArcLength });
-
-        // Convert to [0,1] parameter
-        const tValues = pointsWithArcLength.map(pt => pt.arcDist / totalArcLength);
-        const intermediatePoints = pointsWithArcLength.map(pt => pt.point);
-
-        // Fit with arc-length parameterized t-values
-        return this._fitCubicWithTValues(startPoint, endPoint, intermediatePoints, tValues, tangentStart, tangentEnd);
-    }
-
     static _fitCubicWithTValues(startPoint, endPoint, points, tValues, tangentStart, tangentEnd) {
+        console.log(123);
+
         if (!points || points.length < 2) {
             return {
                 start: startPoint,
@@ -1252,31 +499,27 @@ export default class App {
             sumCoeff2Sq += c2Tg.r ** 2;
             sumCoeff1Coeff2 += c1Tg.dot(c2Tg);
 
-            sumResidX_coeff1 += c1Tg.x * resid.x;
-            sumResidY_coeff1 += c1Tg.y * resid.y;
-            sumResidX_coeff2 += c2Tg.x * resid.x;
-            sumResidY_coeff2 += c2Tg.y * resid.y;
+            sumResid_coeff1.translate(Point.multiply(c1Tg, resid));
+            sumResid_coeff2.translate(Point.multiply(c2Tg, resid));
         }
 
         const det = sumCoeff1Sq * sumCoeff2Sq - sumCoeff1Coeff2 * sumCoeff1Coeff2;
         if (Math.abs(det) < 1e-10) {
             return {
                 start: startPoint,
-                cp1: new Point(startPoint.x + tangentStart.x / 3, startPoint.y + tangentStart.y / 3),
-                cp2: new Point(endPoint.x - tangentEnd.x / 3, endPoint.y - tangentEnd.y / 3),
+                cp1: Point.add(startPoint, Point.divide(tangentStart, 3)),
+                cp2: Point.subtract(endPoint, Point.divide(tangentEnd, 3)),
                 end: endPoint,
             };
         }
 
-        const scale1X = (sumResidX_coeff1 * sumCoeff2Sq - sumResidX_coeff2 * sumCoeff1Coeff2) / det;
-        const scale1Y = (sumResidY_coeff1 * sumCoeff2Sq - sumResidY_coeff2 * sumCoeff1Coeff2) / det;
-        const scale2X = (sumCoeff1Sq * sumResidX_coeff2 - sumCoeff1Coeff2 * sumResidX_coeff1) / det;
-        const scale2Y = (sumCoeff1Sq * sumResidY_coeff2 - sumCoeff1Coeff2 * sumResidY_coeff1) / det;
+        const scale1 = Point.subtract(Point.multiply(sumResid_coeff1, sumCoeff2Sq), Point.multiply(sumResid_coeff2, sumCoeff1Coeff2)).divide(det);
+        const scale2 = Point.subtract(Point.multiply(sumResid_coeff2, sumCoeff1Sq), Point.multiply(sumResid_coeff1, sumCoeff1Coeff2)).divide(det);
 
         return {
             start: startPoint,
-            cp1: new Point(startPoint.x + scale1X * tangentStart.x, startPoint.y + scale1Y * tangentStart.y),
-            cp2: new Point(endPoint.x - scale2X * tangentEnd.x, endPoint.y - scale2Y * tangentEnd.y),
+            cp1: Point.add(startPoint, Point.multiply(tangentStart, scale1)),
+            cp2: Point.subtract(endPoint, Point.multiply(tangentEnd, scale2)),
             end: endPoint,
         };
     }
@@ -1288,8 +531,5 @@ export default class App {
                 this[k] = config[k];
             }
         }
-        window.addEventListener("load", e => {
-            this.main();
-        });
     }
 }

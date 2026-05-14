@@ -27,6 +27,8 @@
     "vite": "^5.4.10"
   },
   "dependencies": {
-    "@bobanum/webponents": "^0.0.1"
+    "@bobanum/webponents": "^0.0.1",
+    "svg-pathdata": "^8.0.0",
+    "svgson": "^5.3.1"
   }
 }
